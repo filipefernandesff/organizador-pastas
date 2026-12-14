@@ -1,0 +1,18 @@
+# Informacoes que aparecem em Propriedades > Detalhes do .exe.
+# Ao lancar uma versao nova, troque o numero nos quatro lugares.
+VSVersionInfo(
+    ffi=FixedFileInfo(filevers=(1, 0, 0, 0), prodvers=(1, 0, 0, 0)),
+    kids=[
+        StringFileInfo([
+            StringTable("041604B0", [
+                StringStruct("FileDescription", "Organizador de Pastas"),
+                StringStruct("FileVersion", "1.0.0"),
+                StringStruct("InternalName", "OrganizadorPastas"),
+                StringStruct("OriginalFilename", "OrganizadorPastas.exe"),
+                StringStruct("ProductName", "Organizador de Pastas"),
+                StringStruct("ProductVersion", "1.0.0"),
+            ])
+        ]),
+        VarFileInfo([VarStruct("Translation", [0x0416, 1200])]),
+    ],
+)
