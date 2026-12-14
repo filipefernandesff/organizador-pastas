@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuracao do artefato no SignPath: diz o que assinar dentro do zip que o
+  workflow envia. Copie este conteudo para o projeto no painel do SignPath
+  (Project > Artifact configurations) e marque como padrao.
+  So o .exe principal e assinado; as DLLs/.pyd das bibliotecas ficam como estao.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="OrganizadorPastas.exe">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

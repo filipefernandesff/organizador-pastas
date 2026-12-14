@@ -1,0 +1,138 @@
+# Gera o executavel no GitHub, assina via SignPath e publica na Release.
+# Dispara ao criar uma tag de versao (ex.: v1.0.0) ou manualmente (Actions > Run workflow).
+#
+# Configuracao necessaria no repositorio (Settings > Secrets and variables > Actions):
+#   secret   SIGNPATH_API_TOKEN            token do usuario de CI no SignPath
+#   variable SIGNPATH_ORGANIZATION_ID      ID da organizacao no SignPath
+#   variable SIGNPATH_PROJECT_SLUG         (opcional) padrao: organizador-pastas
+#   variable SIGNPATH_SIGNING_POLICY_SLUG  (opcional) padrao: release-signing
+name: Build e assinatura
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # Mesma versao usada para gerar requirements.lock (os hashes dependem dela).
+          python-version: "3.15"
+
+      - name: Conferir tag x versao.txt
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          grep -q "StringStruct(\"FileVersion\", \"$versao\")" versao.txt || {
+            echo "::error::A tag $GITHUB_REF_NAME nao bate com a versao em versao.txt"; exit 1; }
+
+      - name: Instalar dependencias (travadas por hash)
+        run: python -m pip install -q --require-hashes -r requirements-build.lock
+
+      - name: Testes
+        run: python -m unittest discover -s tests -t .
+
+      - name: Verificar vulnerabilidades nas bibliotecas
+        run: python -m pip_audit
+
+      # Mantenha estas opcoes iguais as de gerar_executavel.bat.
+      - name: Gerar executavel (PyInstaller)
+        shell: bash
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --noupx \
+            --name OrganizadorPastas \
+            --version-file versao.txt \
+            --collect-all streamlit \
+            --exclude-module altair \
+            --exclude-module pydeck \
+            --exclude-module pyarrow.flight \
+            --exclude-module pyarrow.dataset \
+            --exclude-module pyarrow.parquet \
+            --exclude-module pyarrow.substrait \
+            --exclude-module pyarrow.gandiva \
+            --collect-submodules organizador \
+            --add-data "app.py;." \
+            --add-data "paginas;paginas" \
+            executar.py
+
+      - name: Enviar executavel sem assinatura
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OrganizadorPastas-sem-assinatura
+          path: dist/OrganizadorPastas
+          if-no-files-found: error
+
+  assinar:
+    name: Assinar (SignPath)
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - name: Pedir assinatura ao SignPath
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'organizador-pastas' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: assinado
+
+      - name: Montar zip final e conferir a assinatura
+        shell: bash
+        run: |
+          # A acao pode entregar o zip ja extraido ou fechado; aceita os dois.
+          if [ ! -f assinado/OrganizadorPastas.exe ]; then
+            python -c "import glob, os, zipfile; z = glob.glob('assinado/*.zip')[0]; zipfile.ZipFile(z).extractall('assinado'); os.remove(z)"
+          fi
+          mkdir -p dist
+          mv assinado dist/OrganizadorPastas
+          python - <<'PY'
+          import hashlib, pathlib, shutil
+          shutil.make_archive('dist/OrganizadorPastas', 'zip', 'dist', 'OrganizadorPastas')
+          z = pathlib.Path('dist/OrganizadorPastas.zip')
+          pathlib.Path('dist/OrganizadorPastas.zip.sha256').write_text(
+              hashlib.sha256(z.read_bytes()).hexdigest() + '  ' + z.name + '\n')
+          PY
+          powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature dist/OrganizadorPastas/OrganizadorPastas.exe; \$s | Format-List SignerCertificate, Status; if (\$s.Status -ne 'Valid') { exit 1 }"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OrganizadorPastas-assinado
+          path: |
+            dist/OrganizadorPastas.zip
+            dist/OrganizadorPastas.zip.sha256
+          if-no-files-found: error
+
+  publicar:
+    name: Publicar na Release
+    needs: assinar
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: OrganizadorPastas-assinado
+
+      - name: Criar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          OrganizadorPastas.zip OrganizadorPastas.zip.sha256
+          --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
