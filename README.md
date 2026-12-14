@@ -4,13 +4,14 @@
 
 **Transforme a bagunça da pasta Downloads em categorias organizadas, com prévia antes de mexer e botão de desfazer.**
 
-[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12+-3776AB?style=for-the-badge&logo=python&logoColor=3776AB&labelColor=FFD43B)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.50+-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![PyInstaller](https://img.shields.io/badge/PyInstaller-6.10+-2C2D72?style=for-the-badge&logo=python&logoColor=white)](https://pyinstaller.org/)
-[![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
-[![JSON](https://img.shields.io/badge/Dados-JSON-000000?style=for-the-badge&logo=json&logoColor=white)](https://www.json.org/)
-[![Testes](https://img.shields.io/badge/Testes-unittest-3776AB?style=for-the-badge&logo=pytest&logoColor=white)](#-testes)
-[![Status](https://img.shields.io/badge/Status-v1.0-success?style=for-the-badge)](#)
+[![PyInstaller](https://img.shields.io/badge/PyInstaller-6.10+-8A2BE2?style=for-the-badge&logo=python&logoColor=white)](https://pyinstaller.org/)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge&logoColor=white)](https://www.microsoft.com/windows)
+[![JSON](https://img.shields.io/badge/Dados-JSON-F29111?style=for-the-badge&logo=json&logoColor=white)](https://www.json.org/)
+[![Testes](https://img.shields.io/badge/Testes-unittest-009688?style=for-the-badge&logo=pytest&logoColor=white)](#-testes)
+[![Comentado](https://img.shields.io/badge/C%C3%B3digo-comentado%20em%20PT--BR-E91E63?style=for-the-badge&logo=bookstack&logoColor=white)](#-para-quem-quer-aprender-python)
+[![Status](https://img.shields.io/badge/Status-v1.0-2EA44F?style=for-the-badge)](#)
 
 </div>
 
@@ -45,12 +46,12 @@ Downloads/
 
 | Tecnologia | Para que é usada |
 |---|---|
-| ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white) | Linguagem de todo o projeto (`pathlib`, `dataclasses`, `shutil`, `json`) |
+| ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=3776AB&labelColor=FFD43B) | Linguagem de todo o projeto (`pathlib`, `dataclasses`, `shutil`, `json`) |
 | ![Streamlit](https://img.shields.io/badge/-Streamlit-FF4B4B?logo=streamlit&logoColor=white) | Interface web local (páginas, tabelas, diálogos, `session_state`) |
-| ![PyInstaller](https://img.shields.io/badge/-PyInstaller-2C2D72?logo=python&logoColor=white) | Empacota o app num executável para Windows |
-| ![JSON](https://img.shields.io/badge/-JSON-000000?logo=json&logoColor=white) | Guarda as categorias do usuário e o histórico de organizações |
-| ![Batch](https://img.shields.io/badge/-Batch_(.bat)-4D4D4D?logo=windowsterminal&logoColor=white) | Atalhos de duplo clique: `iniciar.bat` e `gerar_executavel.bat` |
-| ![unittest](https://img.shields.io/badge/-unittest-3776AB?logo=python&logoColor=white) | Testes automatizados da lógica e da interface |
+| ![PyInstaller](https://img.shields.io/badge/-PyInstaller-8A2BE2?logo=python&logoColor=white) | Empacota o app num executável para Windows |
+| ![JSON](https://img.shields.io/badge/-JSON-F29111?logo=json&logoColor=white) | Guarda as categorias do usuário e o histórico de organizações |
+| ![Batch](https://img.shields.io/badge/-Batch-E91E63?logo=gnometerminal&logoColor=white) | Atalhos de duplo clique: `iniciar.bat` e `gerar_executavel.bat` |
+| ![unittest](https://img.shields.io/badge/-unittest-009688?logo=python&logoColor=white) | Testes automatizados da lógica e da interface |
 
 ## 🚀 Como usar
 
