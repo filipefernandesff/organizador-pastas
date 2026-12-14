@@ -1,7 +1,9 @@
-# Gera o executavel no GitHub, assina via SignPath e publica na Release.
+# Gera o executavel no GitHub, assina via SignPath (se configurado) e publica na Release.
 # Dispara ao criar uma tag de versao (ex.: v1.0.0) ou manualmente (Actions > Run workflow).
 #
-# Configuracao necessaria no repositorio (Settings > Secrets and variables > Actions):
+# A assinatura fica DESLIGADA enquanto a variavel SIGNPATH_ORGANIZATION_ID nao existir:
+# nesse caso a Release sai com o zip sem assinatura. Para ligar, configure no repositorio
+# (Settings > Secrets and variables > Actions):
 #   secret   SIGNPATH_API_TOKEN            token do usuario de CI no SignPath
 #   variable SIGNPATH_ORGANIZATION_ID      ID da organizacao no SignPath
 #   variable SIGNPATH_PROJECT_SLUG         (opcional) padrao: organizador-pastas
@@ -67,17 +69,42 @@ jobs:
             --add-data "paginas;paginas" \
             executar.py
 
-      - name: Enviar executavel sem assinatura
-        id: upload
+      # Sem SignPath: o zip sai direto daqui, igual ao de gerar_executavel.bat.
+      - name: Compactar sem assinatura
+        if: vars.SIGNPATH_ORGANIZATION_ID == ''
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, pathlib, shutil
+          shutil.make_archive('dist/OrganizadorPastas', 'zip', 'dist', 'OrganizadorPastas')
+          z = pathlib.Path('dist/OrganizadorPastas.zip')
+          pathlib.Path('dist/OrganizadorPastas.zip.sha256').write_text(
+              hashlib.sha256(z.read_bytes()).hexdigest() + '  ' + z.name + '\n')
+          PY
+
+      - name: Enviar zip sem assinatura
+        if: vars.SIGNPATH_ORGANIZATION_ID == ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: OrganizadorPastas-sem-assinatura
+          path: |
+            dist/OrganizadorPastas.zip
+            dist/OrganizadorPastas.zip.sha256
+          if-no-files-found: error
+
+      - name: Enviar pasta para assinar
+        id: upload
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OrganizadorPastas-para-assinar
           path: dist/OrganizadorPastas
           if-no-files-found: error
 
   assinar:
     name: Assinar (SignPath)
     needs: build
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
     runs-on: windows-latest
     steps:
       - name: Pedir assinatura ao SignPath
@@ -119,15 +146,19 @@ jobs:
 
   publicar:
     name: Publicar na Release
-    needs: assinar
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, assinar]
+    # A assinatura e opcional: o job "assinar" pode ter sido pulado (SignPath nao configurado).
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.build.result == 'success' &&
+      (needs.assinar.result == 'success' || needs.assinar.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: OrganizadorPastas-assinado
+          name: ${{ needs.assinar.result == 'success' && 'OrganizadorPastas-assinado' || 'OrganizadorPastas-sem-assinatura' }}
 
       - name: Criar Release
         env:
