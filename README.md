@@ -12,6 +12,7 @@
 [![Testes](https://img.shields.io/badge/Testes-unittest-009688?style=for-the-badge&logo=pytest&logoColor=white)](#-testes)
 [![Comentado](https://img.shields.io/badge/C%C3%B3digo-comentado%20em%20PT--BR-E91E63?style=for-the-badge&logo=bookstack&logoColor=white)](#-para-quem-quer-aprender-python)
 [![Status](https://img.shields.io/badge/Status-v1.0-2EA44F?style=for-the-badge)](#)
+[![Licença](https://img.shields.io/badge/Licen%C3%A7a-MIT-yellow?style=for-the-badge)](LICENSE)
 
 </div>
 
@@ -70,7 +71,7 @@ Ou pelo terminal:
 git clone https://github.com/filipefernandesff/organizador-pastas.git
 cd organizador-pastas
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements.lock --require-hashes
 .venv\Scripts\python executar.py
 ```
 
@@ -141,10 +142,14 @@ O código-fonte está comentado em português, explicando as partes importantes 
 st.Page("paginas/minha_funcao.py", title="Minha função", icon="✨"),
 ```
 
-Se a função usar uma biblioteca nova, adicione em `requirements.txt`. No `.exe`, pode ser preciso incluir `--collect-all nome_da_biblioteca` no `gerar_executavel.bat`.
+Se a função usar uma biblioteca nova, adicione em `requirements.txt` e regenere os arquivos travados com `uv pip compile requirements.txt --generate-hashes --python-platform windows -o requirements.lock` (o mesmo para `requirements-build.txt` -> `requirements-build.lock`). No `.exe`, pode ser preciso incluir `--collect-all nome_da_biblioteca` no `gerar_executavel.bat`.
 
 ## 🧪 Testes
 
 ```
 .venv\Scripts\python -m unittest discover -s tests -t .
 ```
+
+## 📄 Licença
+
+Distribuído sob a licença [MIT](LICENSE): você pode usar, copiar, modificar e distribuir, desde que mantenha o aviso de copyright.

@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,8 +27,8 @@ class TesteOrganizador(unittest.TestCase):
         return arquivo
 
     def organizar(self, **opcoes):
-        movidos, criadas, erros = motor.executar(motor.planejar(self.pasta, **opcoes))
-        historico.salvar(self.pasta, movidos, criadas)
+        with historico.Diario(self.pasta) as diario:
+            _, _, erros = motor.executar(motor.planejar(self.pasta, **opcoes), diario.anotar)
         self.assertEqual(erros, [])
 
     def arvore(self):
@@ -117,6 +119,73 @@ class TesteOrganizador(unittest.TestCase):
         self.assertEqual((restaurados, erros), (2, []))
         self.assertEqual(self.arvore(), antes)
         self.assertEqual(historico.listar(), [])
+
+    def test_queda_no_meio_ainda_permite_desfazer(self):
+        for nome in ("a.mp3", "b.mp3", "c.mp3"):
+            self.criar(nome)
+        antes = self.arvore()
+
+        def cai_no_segundo(origem, final, novas):
+            diario.anotar(origem, final, novas)
+            if diario._quantidade == 2:
+                raise RuntimeError("queda de energia")
+
+        with self.assertRaises(RuntimeError), historico.Diario(self.pasta) as diario:
+            motor.executar(motor.planejar(self.pasta), cai_no_segundo)
+
+        arquivo, registro = historico.listar()[0]
+        self.assertEqual(len(registro["movidos"]), 2)
+        self.assertEqual(historico.desfazer(arquivo)[0], 2)
+        self.assertEqual(self.arvore(), antes)
+
+    def test_diario_ignora_linha_cortada(self):
+        self.criar("a.mp3")
+        with historico.Diario(self.pasta) as diario:
+            motor.executar(motor.planejar(self.pasta), diario.anotar)
+        with diario.arquivo.open("a", encoding="utf-8") as f:
+            f.write('{"movido": ["x"')  # linha cortada no meio
+        self.assertEqual(len(historico.listar()[0][1]["movidos"]), 1)
+
+    def test_le_historico_no_formato_antigo(self):
+        self.criar("a.mp3")
+        origem = self.pasta / "a.mp3"
+        destino = self.pasta / "Músicas" / "MP3" / "a.mp3"
+        destino.parent.mkdir(parents=True)
+        origem.rename(destino)
+        antigo = historico.pasta_dados() / "20260101-000000-000000.json"
+        historico._gravar(antigo, {
+            "data": "2026-01-01T00:00:00", "pasta": str(self.pasta),
+            "movidos": [[str(origem), str(destino)]],
+            "pastas_criadas": [str(destino.parent), str(destino.parent.parent)],
+        })
+        self.assertEqual(historico.desfazer(historico.listar()[0][0]), (1, []))
+        self.assertTrue(origem.is_file())
+
+    def test_desfazer_recusa_registro_adulterado(self):
+        fora = Path(tempfile.mkdtemp())
+        self.addCleanup(fora.rmdir)
+        (fora / "alvo.txt").write_text("x")
+        self.addCleanup((fora / "alvo.txt").unlink, missing_ok=True)
+        # Registro mentindo: manda tirar um arquivo de FORA da pasta organizada.
+        with historico.Diario(self.pasta) as diario:
+            diario.anotar(self.pasta / "alvo.txt", fora / "alvo.txt", [])
+        restaurados, erros = historico.desfazer(historico.listar()[0][0])
+        self.assertEqual(restaurados, 0)
+        self.assertTrue((fora / "alvo.txt").exists())
+        self.assertIn("inconsistente", erros[0])
+
+    @unittest.skipUnless(os.name == "nt", "junction só existe no Windows")
+    def test_recusa_destino_que_aponta_para_fora(self):
+        fora = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, fora, ignore_errors=True)
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(self.pasta / "Músicas"), str(fora)],
+                       check=True, capture_output=True)
+        self.criar("som.mp3")
+        _, _, erros = motor.executar(motor.planejar(self.pasta))
+        self.assertEqual(len(erros), 1)
+        self.assertIn("fora", erros[0])
+        self.assertTrue((self.pasta / "som.mp3").is_file())
+        self.assertEqual(list(fora.iterdir()), [])
 
     def test_recusa_pastas_perigosas(self):
         for caminho in ("", str(Path.home()), Path.home().anchor, str(self.pasta / "nao_existe")):

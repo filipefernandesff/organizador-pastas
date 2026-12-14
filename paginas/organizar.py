@@ -13,7 +13,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from organizador import historico, motor, sistema
+from organizador import categorias, historico, motor, sistema
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +89,24 @@ def seletor_de_pasta():
         st.rerun()
 
 
+LIMITE_PREVIA = 500  # linhas mostradas na tabela; pastas enormes não travam a tela
+
+
+# O Streamlit roda o script inteiro a cada clique; sem cache, a pasta seria varrida de novo
+# toda vez. Os argumentos formam a "chave": mudou a pasta (mtime), a opção ou o arquivo de
+# categorias, o plano é recalculado. ttl=30 limita o quanto um tamanho de arquivo pode ficar velho.
+@st.cache_data(ttl=30, show_spinner=False)
+def planejar_com_cache(pasta: Path, por_extensao: bool, mtime_pasta: int, mtime_categorias: int):
+    return motor.planejar(pasta, por_extensao)
+
+
+def _mtime(caminho: Path) -> int:
+    try:
+        return caminho.stat().st_mtime_ns
+    except OSError:
+        return 0  # arquivo não existe (ex.: categorias nunca personalizadas)
+
+
 def formatar_tamanho(bytes_: int) -> str:
     """Converte bytes em texto legível: 1536 -> '1,5 KB'."""
     valor = float(bytes_)
@@ -142,7 +160,7 @@ if resultado := st.session_state.pop("resultado", None):
 # Valida a pasta e calcula o plano. Nenhum arquivo é alterado nesta etapa.
 try:
     pasta = motor.validar_pasta(st.session_state.pasta)
-    plano = motor.planejar(pasta, por_extensao)
+    plano = planejar_com_cache(pasta, por_extensao, _mtime(pasta), _mtime(categorias.arquivo_categorias()))
 except ValueError as erro:  # pasta inválida ou proibida
     st.error(str(erro))
     st.stop()
@@ -181,18 +199,22 @@ st.dataframe(
             "Vai para": m.destino.parent.relative_to(pasta).as_posix(),
             "Tamanho": formatar_tamanho(m.tamanho),
         }
-        for m in selecionados
+        for m in selecionados[:LIMITE_PREVIA]
     ],
     width="stretch",
     hide_index=True,
 )
+if len(selecionados) > LIMITE_PREVIA:
+    st.caption(f"Mostrando os primeiros {LIMITE_PREVIA} de {len(selecionados)} arquivos. Todos serão organizados.")
 
 # O botão principal. Só aqui os arquivos são movidos de verdade.
 if st.button(f"✅ Organizar {len(selecionados)} arquivo(s)", type="primary", disabled=not selecionados):
     with st.spinner("Organizando..."):  # mostra um "carregando" enquanto o bloco roda
-        movidos, pastas_criadas, erros = motor.executar(selecionados)
-        # Registra no histórico o que foi feito, para o "Desfazer" funcionar depois.
-        historico.salvar(pasta, movidos, pastas_criadas)
+        # O diário grava no histórico a cada arquivo movido, para o "Desfazer" funcionar
+        # depois, mesmo que o programa seja fechado no meio.
+        with historico.Diario(pasta) as diario:
+            movidos, _, erros = motor.executar(selecionados, diario.anotar)
+        planejar_com_cache.clear()  # a pasta mudou: o plano antigo não vale mais
     # Guarda o resultado para mostrá-lo após o rerun (que também atualiza a prévia).
     st.session_state.resultado = (len(movidos), erros)
     st.rerun()

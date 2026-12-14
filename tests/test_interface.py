@@ -19,6 +19,23 @@ class TesteInterface(unittest.TestCase):
         self.addCleanup(os.environ.pop, "ORGANIZADOR_CATEGORIAS")
         self.app = AppTest.from_file(APP, default_timeout=30).run()
 
+    def test_portao_exige_o_token(self):
+        os.environ["ORGANIZADOR_TOKEN"] = "segredo"
+        self.addCleanup(os.environ.pop, "ORGANIZADOR_TOKEN")
+
+        sem_token = AppTest.from_file(APP, default_timeout=30).run()
+        self.assertIn("Acesso negado", sem_token.error[0].value)
+        self.assertEqual(len(sem_token.text_input), 0)
+
+        errado = AppTest.from_file(APP, default_timeout=30)
+        errado.query_params["t"] = "ççç"
+        self.assertIn("Acesso negado", errado.run().error[0].value)
+
+        certo = AppTest.from_file(APP, default_timeout=30)
+        certo.query_params["t"] = "segredo"
+        self.assertFalse(certo.run().exception)
+        self.assertEqual(len(certo.text_input), 1)
+
     def test_navega_e_escolhe_uma_pasta(self):
         destino = self.raiz / "Minha Pasta"
         destino.mkdir()
